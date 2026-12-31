@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jumbled Letters & Character Worlds</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; min-height: 100vh; }
+    .hidden { display: none !important; }
+    .wrap { max-width: 900px; margin: 0 auto; padding: 20px; }
+    .card { background: #1e293b; border-radius: 14px; padding: 20px; margin-bottom: 16px; border: 1px solid #334155; }
+    h1, h2, h3 { margin-top: 0; }
+    input, select, button {
+      padding: 10px 14px; border-radius: 8px; border: 1px solid #475569;
+      background: #0f172a; color: #f8fafc; font-size: 15px;
+    }
+    button { background: #3b82f6; border: none; font-weight: 600; cursor: pointer; }
+    button:hover { background: #2563eb; }
+    button.secondary { background: #334155; }
+    button.secondary:hover { background: #475569; }
+    button.evo-btn { background: #8b5cf6; }
+    button.evo-btn:hover { background: #7c3aed; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .between { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .tabs button { background: #334155; }
+    .tabs button.active { background: #3b82f6; }
+    .jumbled-box {
+      font-size: 32px; letter-spacing: 6px; font-weight: 800; color: #fbbf24;
+      background: #0f172a; padding: 16px; border-radius: 10px; text-align: center; margin: 12px 0;
+    }
+    .msg { margin-top: 10px; font-weight: 600; min-height: 22px; }
+    .ok { color: #4ade80; }
+    .err { color: #f87171; }
+    #world-stage {
+      position: relative; width: 100%; height: 360px;
+      background: linear-gradient(180deg, #1e3a5f 0%, #14532d 75%, #166534 100%);
+      border-radius: 12px; border: 2px solid #475569; overflow: hidden;
+      background-size: cover; background-position: center;
+    }
+    .walker {
+      position: absolute; width: 72px; height: 72px; left: 0; top: 0;
+      pointer-events: none; will-change: transform;
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+    }
+    .walker img { width: 64px; height: 64px; object-fit: contain; image-rendering: pixelated; }
+    .walker-label {
+      font-size: 11px; background: rgba(15,23,42,0.75); padding: 1px 6px;
+      border-radius: 99px; white-space: nowrap; margin-top: -6px;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-top: 12px; }
+    .char-card { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px; text-align: center; }
+    .char-card img { width: 72px; height: 72px; object-fit: contain; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div id="login-view" class="card" style="max-width:420px;margin:60px auto;">
+      <h2>Student Login</h2>
+      <p style="color:#94a3b8;font-size:14px;">New username? Your account is created automatically.</p>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <input id="login-user" type="text" placeholder="Username" />
+        <input id="login-pin" type="password" inputmode="numeric" placeholder="PIN (e.g. 1234)" />
+        <button onclick="login()">Enter Game</button>
+      </div>
+      <div id="login-msg" class="msg err"></div>
+    </div>
+
+    <div id="app-view" class="hidden">
+      <div class="card between">
+        <div>
+          <strong id="student-name" style="font-size:18px;"></strong>
+          <span style="margin-left:12px;color:#c084fc;font-weight:700;">✨ Evo Points: <span id="evo-points">0</span></span>
+        </div>
+        <div class="row tabs">
+          <button id="tab-play" class="active" onclick="showTab('play')">Play Quiz</button>
+          <button id="tab-world" onclick="showTab('world')">Worlds & Collection</button>
+          <button class="secondary" onclick="logout()">Log Out</button>
+        </div>
+      </div>
+
+      <div id="play-view" class="card">
+        <div class="between">
+          <h2>Jumbled Letters</h2>
+          <button class="secondary" onclick="nextQuestion()">Next Question</button>
+        </div>
+        <p id="q-prompt" style="font-size:18px;color:#e2e8f0;">Loading questions...</p>
+        <div id="q-jumbled" class="jumbled-box">—</div>
+        <div class="row">
+          <input id="q-input" type="text" placeholder="Type your answer..." style="flex:1;" onkeydown="if(event.key==='Enter')submitAnswer()" />
+          <button onclick="submitAnswer()">Submit</button>
+        </div>
+        <div id="q-msg" class="msg"></div>
+      </div>
+
+      <div id="world-view" class="hidden">
+        <div class="card">
+          <div class="between" style="margin-bottom:12px;">
+            <h2>World Display</h2>
+            <div class="row">
+              <label for="world-select">World:</label>
+              <select id="world-select" onchange="renderWorld()"></select>
+            </div>
+          </div>
+          <div id="world-stage"></div>
+        </div>
+
+        <div class="card">
+          <h3>My Collected Characters in This World</h3>
+          <div id="collection-grid" class="grid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = "https://jumbled-game-api.2107209.workers.dev";
+    let account = null;
+    let questions = [];
+    let currentQ = null;
+    let worlds = [];
+    let collection = [];
+    let walkers = [];
+    let animId = null;
+
+    function scramble(word) {
+      return word.split(" ").map(part => {
+        const arr = part.toUpperCase().split("");
+        if (arr.length <= 1) return arr.join("");
+        let out = part.toUpperCase();
+        for (let t = 0; t < 10 && out === part.toUpperCase(); t++) {
+          for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+          }
+          out = arr.join("");
+        }
+        return out;
+      }).join("  ");
+    }
+
+    async function apiFetch(path, options = {}) {
+      const res = await fetch(API + path, {
+        ...options,
+        headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Request failed");
+      return data;
+    }
+
+    async function login() {
+      const username = document.getElementById("login-user").value.trim();
+      const pin = document.getElementById("login-pin").value.trim();
+      const msg = document.getElementById("login-msg");
+      msg.textContent = "";
+      try {
+        const data = await apiFetch("/api/login", {
+          method: "POST",
+          body: JSON.stringify({ username, pin }),
+        });
+        account = data.account;
+        localStorage.setItem("student_account", JSON.stringify(account));
+        startApp();
+      } catch (e) {
+        msg.textContent = e.message;
+      }
+    }
+
+    function logout() {
+      localStorage.removeItem("student_account");
+      account = null;
+      if (animId) cancelAnimationFrame(animId);
+      document.getElementById("app-view").classList.add("hidden");
+      document.getElementById("login-view").classList.remove("hidden");
+    }
+
+    async function startApp() {
+      document.getElementById("login-view").classList.add("hidden");
+      document.getElementById("app-view").classList.remove("hidden");
+      document.getElementById("student-name").textContent = account.username;
+      await Promise.all([loadQuestions(), loadWorlds(), loadCollection()]);
+      nextQuestion();
+    }
+
+    async function loadQuestions() {
+      const data = await apiFetch("/api/questions");
+      questions = data.questions || [];
+    }
+
+    async function loadWorlds() {
+      const data = await apiFetch("/api/worlds");
+      worlds = data.worlds || [];
+      const sel = document.getElementById("world-select");
+      sel.innerHTML = worlds.map(w => `<option value="${w.id}">${w.name}</option>`).join("");
+    }
+
+    async function loadCollection() {
+      const data = await apiFetch(`/api/collection?account_id=${account.id}`);
+      account = data.account;
+      collection = data.collection || [];
+      document.getElementById("evo-points").textContent = account.evo_points;
+    }
+
+    function showTab(tab) {
+      document.getElementById("play-view").classList.toggle("hidden", tab !== "play");
+      document.getElementById("world-view").classList.toggle("hidden", tab !== "world");
+      document.getElementById("tab-play").classList.toggle("active", tab === "play");
+      document.getElementById("tab-world").classList.toggle("active", tab === "world");
+      if (tab === "world") {
+        loadCollection().then(renderWorld);
+      } else if (animId) {
+        cancelAnimationFrame(animId);
+        animId = null;
+      }
+    }
+
+    function nextQuestion() {
+      const msg = document.getElementById("q-msg");
+      msg.textContent = "";
+      document.getElementById("q-input").value = "";
+      if (!questions.length) {
+        document.getElementById("q-prompt").textContent = "No questions added yet. Ask your teacher to add some!";
+        document.getElementById("q-jumbled").textContent = "—";
+        currentQ = null;
+        return;
+      }
+      currentQ = questions[Math.floor(Math.random() * questions.length)];
+      document.getElementById("q-prompt").textContent = currentQ.prompt;
+      document.getElementById("q-jumbled").textContent = scramble(currentQ.answer);
+    }
+
+    async function submitAnswer() {
+      if (!currentQ) return;
+      const guess = document.getElementById("q-input").value.trim().toLowerCase();
+      const target = currentQ.answer.trim().toLowerCase();
+      const msg = document.getElementById("q-msg");
+
+      if (guess !== target) {
+        msg.className = "msg err";
+        msg.textContent = "Not quite — try again!";
+        return;
+      }
+
+      msg.className = "msg ok";
+      try {
+        const reward = await apiFetch("/api/reward", {
+          method: "POST",
+          body: JSON.stringify({ account_id: account.id }),
+        });
+        await loadCollection();
+        if (reward.duplicate) {
+          msg.textContent = `Correct! Duplicate ${reward.character.name} → +${reward.evo_gained} Evo Point!`;
+        } else {
+          msg.textContent = `Correct! You unlocked ${reward.character.name}!`;
+        }
+      } catch (e) {
+        msg.textContent = `Correct! (${e.message})`;
+      }
+    }
+
+    function renderWorld() {
+      const stage = document.getElementById("world-stage");
+      const grid = document.getElementById("collection-grid");
+      const worldId = Number(document.getElementById("world-select").value);
+      const worldObj = worlds.find(w => w.id === worldId);
+
+      stage.style.backgroundImage = worldObj && worldObj.bg_sprite ? `url('${worldObj.bg_sprite}')` : "";
+
+      const chars = collection.filter(c => c.world_id === worldId);
+      stage.innerHTML = "";
+      if (animId) cancelAnimationFrame(animId);
+
+      const maxX = Math.max(0, stage.clientWidth - 72);
+      const maxY = Math.max(0, stage.clientHeight - 72);
+
+      walkers = chars.map(c => {
+        const el = document.createElement("div");
+        el.className = "walker";
+        const img = document.createElement("img");
+        img.src = c.idle_sprite;
+        img.alt = c.name;
+        const label = document.createElement("div");
+        label.className = "walker-label";
+        label.textContent = c.has_evolution ? `${c.name} (S${c.current_stage})` : c.name;
+        el.appendChild(img);
+        el.appendChild(label);
+        stage.appendChild(el);
+
+        return {
+          el,
+          x: Math.random() * maxX,
+          y: Math.random() * maxY,
+          vx: (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.6),
+          vy: (Math.random() < 0.5 ? -1 : 1) * (0.2 + Math.random() * 0.4),
+          timer: 60 + Math.random() * 140
+        };
+      });
+
+      if (!chars.length) {
+        grid.innerHTML = `<p style="color:#94a3b8;">No characters collected in this world yet. Answer questions to unlock them!</p>`;
+      } else {
+        grid.innerHTML = chars.map(c => {
+          const canEvo = c.has_evolution && c.current_stage < c.evolution_stages;
+          const evoInfo = c.has_evolution ? `Stage ${c.current_stage} / ${c.evolution_stages}` : `No evolution`;
+          const evoBtn = canEvo
+            ? `<button class="evo-btn" style="margin-top:8px;width:100%;" onclick="evolveChar(${c.character_id})">Evolve (${c.evo_cost} Evo)</button>`
+            : (c.has_evolution ? `<div style="margin-top:8px;font-size:12px;color:#4ade80;">Max Stage</div>` : "");
+          return `
+            <div class="char-card">
+              <img src="${c.idle_sprite}" alt="${c.name}" />
+              <div style="font-weight:700;margin-top:6px;">${c.name}</div>
+              <div style="font-size:12px;color:#94a3b8;">${evoInfo}</div>
+              ${evoBtn}
+            </div>
+          `;
+        }).join("");
+      }
+
+      animateWalkers();
+    }
+
+    function animateWalkers() {
+      const stage = document.getElementById("world-stage");
+      const maxX = Math.max(0, stage.clientWidth - 72);
+      const maxY = Math.max(0, stage.clientHeight - 72);
+
+      for (const w of walkers) {
+        w.x += w.vx;
+        w.y += w.vy;
+        if (w.x <= 0) { w.x = 0; w.vx = Math.abs(w.vx); }
+        if (w.x >= maxX) { w.x = maxX; w.vx = -Math.abs(w.vx); }
+        if (w.y <= 0) { w.y = 0; w.vy = Math.abs(w.vy); }
+        if (w.y >= maxY) { w.y = maxY; w.vy = -Math.abs(w.vy); }
+
+        if (--w.timer <= 0) {
+          w.vx = (Math.random() - 0.5) * 1.4;
+          w.vy = (Math.random() - 0.5) * 0.8;
+          w.timer = 80 + Math.random() * 160;
+        }
+
+        const facing = w.vx >= 0 ? 1 : -1;
+        w.el.style.transform = `translate(${w.x}px, ${w.y}px) scaleX(${facing})`;
+        w.el.querySelector(".walker-label").style.transform = `scaleX(${facing})`;
+      }
+
+      animId = requestAnimationFrame(animateWalkers);
+    }
+
+    async function evolveChar(characterId) {
+      try {
+        await apiFetch("/api/evolve", {
+          method: "POST",
+          body: JSON.stringify({ account_id: account.id, character_id: characterId }),
+        });
+        await loadCollection();
+        renderWorld();
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    const saved = localStorage.getItem("student_account");
+    if (saved) {
+      account = JSON.parse(saved);
+      startApp();
+    }
+  </script>
+</body>
+</html>
