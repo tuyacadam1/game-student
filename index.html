@@ -127,6 +127,7 @@
     let account = null;
     let questions = [];
     let currentQ = null;
+    let currentAnswered = false;
     let worlds = [];
     let collection = [];
     let walkers = [];
@@ -212,6 +213,7 @@
     }
 
     function nextQuestion() {
+      currentAnswered = false;
       const msg = document.getElementById("q-msg");
       msg.textContent = "";
       document.getElementById("q-input").value = "";
@@ -227,7 +229,7 @@
     }
 
     async function submitAnswer() {
-      if (!currentQ) return;
+      if (!currentQ || currentAnswered) return;
       const guess = document.getElementById("q-input").value.trim();
       const msg = document.getElementById("q-msg");
 
@@ -243,6 +245,7 @@
           return;
         }
 
+        currentAnswered = true;
         msg.className = "msg ok";
         await loadCollection();
         if (result.duplicate) {
