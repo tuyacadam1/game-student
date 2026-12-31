@@ -43,7 +43,6 @@
       pointer-events: none; will-change: transform;
       display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
     }
-    
     .walker-label {
       font-size: 11px; background: rgba(15,23,42,0.75); padding: 1px 6px;
       border-radius: 99px; white-space: nowrap; margin-top: -6px;
@@ -51,16 +50,16 @@
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-top: 12px; }
     .char-card { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px; text-align: center; }
     .sprite-frame {
-   width: 64px; height: 64px;
-   background-repeat: no-repeat;
-   background-size: 400% 200%;
-   background-position: 0% 0%;
-   image-rendering: pixelated;
- }
- .char-card .sprite-frame {
-   width: 72px; height: 72px;
-   margin: 0 auto;
- }
+      width: 64px; height: 64px;
+      background-repeat: no-repeat;
+      background-size: 400% 200%;
+      background-position: 0% 0%;
+      image-rendering: pixelated;
+    }
+    .char-card .sprite-frame {
+      width: 72px; height: 72px;
+      margin: 0 auto;
+    }
   </style>
 </head>
 <body>
@@ -70,7 +69,7 @@
       <p style="color:#94a3b8;font-size:14px;">New username? Your account is created automatically.</p>
       <div style="display:flex;flex-direction:column;gap:10px;">
         <input id="login-user" type="text" placeholder="Username" />
-        <input id="login-pin" type="password" inputmode="numeric" placeholder="PIN (e.g. 1234)" />
+        <input id="login-pin" type="password" inputmode="numeric" placeholder="PIN (e.g. 1234)" onkeydown="if(event.key==='Enter')login()" />
         <button onclick="login()">Enter Game</button>
       </div>
       <div id="login-msg" class="msg err"></div>
@@ -133,22 +132,6 @@
     let walkers = [];
     let animId = null;
 
-    function scramble(word) {
-      return word.split(" ").map(part => {
-        const arr = part.toUpperCase().split("");
-        if (arr.length <= 1) return arr.join("");
-        let out = part.toUpperCase();
-        for (let t = 0; t < 10 && out === part.toUpperCase(); t++) {
-          for (let i = arr.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [arr[i], arr[j]] = [arr[j], arr[i]];
-          }
-          out = arr.join("");
-        }
-        return out;
-      }).join("  ");
-    }
-
     async function apiFetch(path, options = {}) {
       const token = localStorage.getItem("student_token");
       const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
@@ -182,7 +165,6 @@
     function logout() {
       localStorage.removeItem("student_account");
       localStorage.removeItem("student_token");
-```
       account = null;
       if (animId) cancelAnimationFrame(animId);
       document.getElementById("app-view").classList.add("hidden");
@@ -211,45 +193,6 @@
 
     async function loadCollection() {
       const data = await apiFetch("/api/collection");
-```[cite: 8]
-
-**D. In `nextQuestion()`, change:**
-```javascript
-document.getElementById("q-jumbled").textContent = scramble(currentQ.answer);
-      document.getElementById("q-jumbled").textContent = currentQ.jumbled || "—";
-```[cite: 8]
-
-**E. Replace `submitAnswer()` with:**
-```javascript
-    async function submitAnswer() {
-      if (!currentQ) return;
-      const guess = document.getElementById("q-input").value.trim();
-      const msg = document.getElementById("q-msg");
-
-      try {
-        const result = await apiFetch("/api/submit", {
-          method: "POST",
-          body: JSON.stringify({ question_id: currentQ.id, guess }),
-        });
-
-        if (!result.correct) {
-          msg.className = "msg err";
-          msg.textContent = "Not quite — try again!";
-          return;
-        }
-
-        msg.className = "msg ok";
-        await loadCollection();
-        if (result.duplicate) {
-          msg.textContent = `Correct! Duplicate ${result.character.name} → +${result.evo_gained} Evo Point!`;
-        } else {
-          msg.textContent = `Correct! You unlocked ${result.character.name}!`;
-        }
-      } catch (e) {
-        msg.className = "msg err";
-        msg.textContent = e.message;
-      }
-    }
       account = data.account;
       collection = data.collection || [];
       document.getElementById("evo-points").textContent = account.evo_points;
@@ -280,42 +223,43 @@ document.getElementById("q-jumbled").textContent = scramble(currentQ.answer);
       }
       currentQ = questions[Math.floor(Math.random() * questions.length)];
       document.getElementById("q-prompt").textContent = currentQ.prompt;
-      document.getElementById("q-jumbled").textContent = scramble(currentQ.answer);
+      document.getElementById("q-jumbled").textContent = currentQ.jumbled || "—";
     }
 
     async function submitAnswer() {
       if (!currentQ) return;
-      const guess = document.getElementById("q-input").value.trim().toLowerCase();
-      const target = currentQ.answer.trim().toLowerCase();
+      const guess = document.getElementById("q-input").value.trim();
       const msg = document.getElementById("q-msg");
 
-      if (guess !== target) {
-        msg.className = "msg err";
-        msg.textContent = "Not quite — try again!";
-        return;
-      }
-
-      msg.className = "msg ok";
       try {
-        const reward = await apiFetch("/api/reward", {
+        const result = await apiFetch("/api/submit", {
           method: "POST",
-          body: JSON.stringify({ account_id: account.id }),
+          body: JSON.stringify({ question_id: currentQ.id, guess }),
         });
+
+        if (!result.correct) {
+          msg.className = "msg err";
+          msg.textContent = "Not quite — try again!";
+          return;
+        }
+
+        msg.className = "msg ok";
         await loadCollection();
-        if (reward.duplicate) {
-          msg.textContent = `Correct! Duplicate ${reward.character.name} → +${reward.evo_gained} Evo Point!`;
+        if (result.duplicate) {
+          msg.textContent = `Correct! Duplicate ${result.character.name} → +${result.evo_gained} Evo Point!`;
         } else {
-          msg.textContent = `Correct! You unlocked ${reward.character.name}!`;
+          msg.textContent = `Correct! You unlocked ${result.character.name}!`;
         }
       } catch (e) {
-        msg.textContent = `Correct! (${e.message})`;
+        msg.className = "msg err";
+        msg.textContent = e.message;
       }
     }
 
     const SHEET_COLS = 4;
     const SHEET_ROWS = 2;
     const TOTAL_FRAMES = SHEET_COLS * SHEET_ROWS;
-    const FRAME_MS = 110; // Animation speed (lower = faster)
+    const FRAME_MS = 110;
 
     function framePosition(frameIndex) {
       const col = frameIndex % SHEET_COLS;
@@ -337,7 +281,7 @@ document.getElementById("q-jumbled").textContent = scramble(currentQ.answer);
       stage.innerHTML = "";
       if (animId) cancelAnimationFrame(animId);
 
-     const maxX = Math.max(0, stage.clientWidth - 104);
+      const maxX = Math.max(0, stage.clientWidth - 104);
       const maxY = Math.max(0, stage.clientHeight - 112);
       const minY = Math.max(0, maxY - 35);
 
@@ -356,6 +300,7 @@ document.getElementById("q-jumbled").textContent = scramble(currentQ.answer);
           image-rendering: pixelated;
         `;
         sprite.setAttribute("aria-label", c.name);
+
         const label = document.createElement("div");
         label.className = "walker-label";
         label.textContent = c.has_evolution ? `${c.name} (S${c.current_stage})` : c.name;
@@ -376,6 +321,7 @@ document.getElementById("q-jumbled").textContent = scramble(currentQ.answer);
           lastFrameTime: performance.now()
         };
       });
+
       if (!chars.length) {
         grid.innerHTML = `<p style="color:#94a3b8;">No characters collected in this world yet. Answer questions to unlock them!</p>`;
       } else {
@@ -432,11 +378,12 @@ document.getElementById("q-jumbled").textContent = scramble(currentQ.answer);
 
       animId = requestAnimationFrame(animateWalkers);
     }
+
     async function evolveChar(characterId) {
       try {
         await apiFetch("/api/evolve", {
           method: "POST",
-          body: JSON.stringify({ account_id: account.id, character_id: characterId }),
+          body: JSON.stringify({ character_id: characterId }),
         });
         await loadCollection();
         renderWorld();
@@ -446,7 +393,8 @@ document.getElementById("q-jumbled").textContent = scramble(currentQ.answer);
     }
 
     const saved = localStorage.getItem("student_account");
-    if (saved) {
+    const savedToken = localStorage.getItem("student_token");
+    if (saved && savedToken) {
       account = JSON.parse(saved);
       startApp();
     }
