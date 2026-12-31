@@ -150,10 +150,11 @@
     }
 
     async function apiFetch(path, options = {}) {
-      const res = await fetch(API + path, {
-        ...options,
-        headers: { "Content-Type": "application/json", ...(options.headers || {}) },
-      });
+      const token = localStorage.getItem("student_token");
+      const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+
+      const res = await fetch(API + path, { ...options, headers });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Request failed");
       return data;
@@ -171,6 +172,7 @@
         });
         account = data.account;
         localStorage.setItem("student_account", JSON.stringify(account));
+        localStorage.setItem("student_token", data.token);
         startApp();
       } catch (e) {
         msg.textContent = e.message;
@@ -179,6 +181,8 @@
 
     function logout() {
       localStorage.removeItem("student_account");
+      localStorage.removeItem("student_token");
+```
       account = null;
       if (animId) cancelAnimationFrame(animId);
       document.getElementById("app-view").classList.add("hidden");
@@ -206,7 +210,46 @@
     }
 
     async function loadCollection() {
-      const data = await apiFetch(`/api/collection?account_id=${account.id}`);
+      const data = await apiFetch("/api/collection");
+```[cite: 8]
+
+**D. In `nextQuestion()`, change:**
+```javascript
+document.getElementById("q-jumbled").textContent = scramble(currentQ.answer);
+      document.getElementById("q-jumbled").textContent = currentQ.jumbled || "—";
+```[cite: 8]
+
+**E. Replace `submitAnswer()` with:**
+```javascript
+    async function submitAnswer() {
+      if (!currentQ) return;
+      const guess = document.getElementById("q-input").value.trim();
+      const msg = document.getElementById("q-msg");
+
+      try {
+        const result = await apiFetch("/api/submit", {
+          method: "POST",
+          body: JSON.stringify({ question_id: currentQ.id, guess }),
+        });
+
+        if (!result.correct) {
+          msg.className = "msg err";
+          msg.textContent = "Not quite — try again!";
+          return;
+        }
+
+        msg.className = "msg ok";
+        await loadCollection();
+        if (result.duplicate) {
+          msg.textContent = `Correct! Duplicate ${result.character.name} → +${result.evo_gained} Evo Point!`;
+        } else {
+          msg.textContent = `Correct! You unlocked ${result.character.name}!`;
+        }
+      } catch (e) {
+        msg.className = "msg err";
+        msg.textContent = e.message;
+      }
+    }
       account = data.account;
       collection = data.collection || [];
       document.getElementById("evo-points").textContent = account.evo_points;
