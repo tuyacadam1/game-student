@@ -39,7 +39,7 @@
       background-size: cover; background-position: center;
     }
     .walker {
-      position: absolute; width: 72px; height: 72px; left: 0; top: 0;
+      position: absolute; width: 104px; height: 112px; left: 0; top: 0;
       pointer-events: none; will-change: transform;
       display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
     }
@@ -294,8 +294,9 @@
       stage.innerHTML = "";
       if (animId) cancelAnimationFrame(animId);
 
-      const maxX = Math.max(0, stage.clientWidth - 72);
-      const maxY = Math.max(0, stage.clientHeight - 72);
+     const maxX = Math.max(0, stage.clientWidth - 104);
+      const maxY = Math.max(0, stage.clientHeight - 112);
+      const minY = Math.max(0, maxY - 35);
 
       walkers = chars.map(c => {
         const el = document.createElement("div");
@@ -304,7 +305,7 @@
         const sprite = document.createElement("div");
         sprite.className = "sprite-frame";
         sprite.style.cssText = `
-          width: 64px; height: 64px; flex-shrink: 0; overflow: hidden;
+          width: 96px; height: 96px; flex-shrink: 0; overflow: hidden;
           background-image: url('${c.idle_sprite}');
           background-repeat: no-repeat;
           background-size: 400% 200%;
@@ -324,15 +325,14 @@
           el,
           sprite,
           x: Math.random() * maxX,
-          y: Math.random() * maxY,
+          y: minY + Math.random() * (maxY - minY),
           vx: (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.6),
-          vy: (Math.random() < 0.5 ? -1 : 1) * (0.2 + Math.random() * 0.4),
+          vy: (Math.random() - 0.5) * 0.25,
           timer: 60 + Math.random() * 140,
           frame: Math.floor(Math.random() * TOTAL_FRAMES),
           lastFrameTime: performance.now()
         };
       });
-
       if (!chars.length) {
         grid.innerHTML = `<p style="color:#94a3b8;">No characters collected in this world yet. Answer questions to unlock them!</p>`;
       } else {
@@ -358,20 +358,21 @@
 
     function animateWalkers(now) {
       const stage = document.getElementById("world-stage");
-      const maxX = Math.max(0, stage.clientWidth - 72);
-      const maxY = Math.max(0, stage.clientHeight - 72);
+      const maxX = Math.max(0, stage.clientWidth - 104);
+      const maxY = Math.max(0, stage.clientHeight - 112);
+      const minY = Math.max(0, maxY - 35);
 
       for (const w of walkers) {
         w.x += w.vx;
         w.y += w.vy;
         if (w.x <= 0) { w.x = 0; w.vx = Math.abs(w.vx); }
         if (w.x >= maxX) { w.x = maxX; w.vx = -Math.abs(w.vx); }
-        if (w.y <= 0) { w.y = 0; w.vy = Math.abs(w.vy); }
+        if (w.y <= minY) { w.y = minY; w.vy = Math.abs(w.vy); }
         if (w.y >= maxY) { w.y = maxY; w.vy = -Math.abs(w.vy); }
 
         if (--w.timer <= 0) {
           w.vx = (Math.random() - 0.5) * 1.4;
-          w.vy = (Math.random() - 0.5) * 0.8;
+          w.vy = (Math.random() - 0.5) * 0.25;
           w.timer = 80 + Math.random() * 160;
         }
 
