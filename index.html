@@ -303,9 +303,15 @@
 
         const sprite = document.createElement("div");
         sprite.className = "sprite-frame";
-        sprite.style.backgroundImage = `url('${c.idle_sprite}')`;
+        sprite.style.cssText = `
+          width: 64px; height: 64px; flex-shrink: 0; overflow: hidden;
+          background-image: url('${c.idle_sprite}');
+          background-repeat: no-repeat;
+          background-size: 400% 200%;
+          background-position: 0% 0%;
+          image-rendering: pixelated;
+        `;
         sprite.setAttribute("aria-label", c.name);
-
         const label = document.createElement("div");
         label.className = "walker-label";
         label.textContent = c.has_evolution ? `${c.name} (S${c.current_stage})` : c.name;
@@ -338,7 +344,7 @@
             : (c.has_evolution ? `<div style="margin-top:8px;font-size:12px;color:#4ade80;">Max Stage</div>` : "");
           return `
             <div class="char-card">
-              <div class="sprite-frame" style="background-image:url('${c.idle_sprite}');"></div>
+              <div class="sprite-frame" style="width:72px;height:72px;margin:0 auto;overflow:hidden;background-image:url('${c.idle_sprite}');background-repeat:no-repeat;background-size:400% 200%;background-position:0% 0%;image-rendering:pixelated;"></div>
               <div style="font-weight:700;margin-top:6px;">${c.name}</div>
               <div style="font-size:12px;color:#94a3b8;">${evoInfo}</div>
               ${evoBtn}
