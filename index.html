@@ -269,6 +269,19 @@
       }
     }
 
+    const SHEET_COLS = 4;
+    const SHEET_ROWS = 2;
+    const TOTAL_FRAMES = SHEET_COLS * SHEET_ROWS;
+    const FRAME_MS = 110; // Animation speed (lower = faster)
+
+    function framePosition(frameIndex) {
+      const col = frameIndex % SHEET_COLS;
+      const row = Math.floor(frameIndex / SHEET_COLS);
+      const x = SHEET_COLS > 1 ? (col / (SHEET_COLS - 1)) * 100 : 0;
+      const y = SHEET_ROWS > 1 ? (row / (SHEET_ROWS - 1)) * 100 : 0;
+      return `${x}% ${y}%`;
+    }
+
     function renderWorld() {
       const stage = document.getElementById("world-stage");
       const grid = document.getElementById("collection-grid");
@@ -287,23 +300,30 @@
       walkers = chars.map(c => {
         const el = document.createElement("div");
         el.className = "walker";
-        const img = document.createElement("img");
-        img.src = c.idle_sprite;
-        img.alt = c.name;
+
+        const sprite = document.createElement("div");
+        sprite.className = "sprite-frame";
+        sprite.style.backgroundImage = `url('${c.idle_sprite}')`;
+        sprite.setAttribute("aria-label", c.name);
+
         const label = document.createElement("div");
         label.className = "walker-label";
         label.textContent = c.has_evolution ? `${c.name} (S${c.current_stage})` : c.name;
-        el.appendChild(img);
+
+        el.appendChild(sprite);
         el.appendChild(label);
         stage.appendChild(el);
 
         return {
           el,
+          sprite,
           x: Math.random() * maxX,
           y: Math.random() * maxY,
           vx: (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.6),
           vy: (Math.random() < 0.5 ? -1 : 1) * (0.2 + Math.random() * 0.4),
-          timer: 60 + Math.random() * 140
+          timer: 60 + Math.random() * 140,
+          frame: Math.floor(Math.random() * TOTAL_FRAMES),
+          lastFrameTime: performance.now()
         };
       });
 
@@ -318,7 +338,7 @@
             : (c.has_evolution ? `<div style="margin-top:8px;font-size:12px;color:#4ade80;">Max Stage</div>` : "");
           return `
             <div class="char-card">
-              <img src="${c.idle_sprite}" alt="${c.name}" />
+              <div class="sprite-frame" style="background-image:url('${c.idle_sprite}');"></div>
               <div style="font-weight:700;margin-top:6px;">${c.name}</div>
               <div style="font-size:12px;color:#94a3b8;">${evoInfo}</div>
               ${evoBtn}
@@ -327,10 +347,10 @@
         }).join("");
       }
 
-      animateWalkers();
+      animateWalkers(performance.now());
     }
 
-    function animateWalkers() {
+    function animateWalkers(now) {
       const stage = document.getElementById("world-stage");
       const maxX = Math.max(0, stage.clientWidth - 72);
       const maxY = Math.max(0, stage.clientHeight - 72);
@@ -349,6 +369,12 @@
           w.timer = 80 + Math.random() * 160;
         }
 
+        if (now - w.lastFrameTime >= FRAME_MS) {
+          w.frame = (w.frame + 1) % TOTAL_FRAMES;
+          w.sprite.style.backgroundPosition = framePosition(w.frame);
+          w.lastFrameTime = now;
+        }
+
         const facing = w.vx >= 0 ? 1 : -1;
         w.el.style.transform = `translate(${w.x}px, ${w.y}px) scaleX(${facing})`;
         w.el.querySelector(".walker-label").style.transform = `scaleX(${facing})`;
@@ -356,7 +382,6 @@
 
       animId = requestAnimationFrame(animateWalkers);
     }
-
     async function evolveChar(characterId) {
       try {
         await apiFetch("/api/evolve", {
